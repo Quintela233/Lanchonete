@@ -1,0 +1,380 @@
+import java.io.*;
+import java.nio.file.*;
+import java.text.DecimalFormat;
+import java.util.*;
+
+// Classe para representar um produto
+class Produto {
+    private int codigo;
+    private String especificacao;
+    private double preco;
+    private String caminhoImagem;
+    
+    public Produto() {}
+    
+    public Produto(int codigo, String especificacao, double preco, String caminhoImagem) {
+        this.codigo = codigo;
+        this.especificacao = especificacao;
+        this.preco = preco;
+        this.caminhoImagem = caminhoImagem;
+    }
+    
+    // Getters e Setters
+    public int getCodigo() { return codigo; }
+    public void setCodigo(int codigo) { this.codigo = codigo; }
+    
+    public String getEspecificacao() { return especificacao; }
+    public void setEspecificacao(String especificacao) { this.especificacao = especificacao; }
+    
+    public double getPreco() { return preco; }
+    public void setPreco(double preco) { this.preco = preco; }
+    
+    public String getCaminhoImagem() { return caminhoImagem; }
+    public void setCaminhoImagem(String caminhoImagem) { this.caminhoImagem = caminhoImagem; }
+    
+    @Override
+    public String toString() {
+        DecimalFormat df = new DecimalFormat("0.00");
+        return "Código: " + codigo + " | Produto: " + especificacao + 
+               " | Preço: R$ " + df.format(preco) + " | Imagem: " + caminhoImagem;
+    }
+}
+
+// Classe principal do sistema
+public class SistemaLanchonete {
+    private static List<Produto> produtos = new ArrayList<>();
+    private static Scanner scanner = new Scanner(System.in);
+    private static DecimalFormat df = new DecimalFormat("0.00");
+    private static final String PASTA_IMAGENS = "produtos_imagens";
+    
+    public static void main(String[] args) {
+        // Inicializar produtos da tabela
+        inicializarProdutosPadrao();
+        
+        // Criar pasta de imagens se não existir
+        criarPastaImagens();
+        
+        int opcao;
+        do {
+            exibirMenu();
+            opcao = lerOpcao();
+            
+            switch(opcao) {
+                case 1:
+                    cadastrarProduto();
+                    break;
+                case 2:
+                    editarProduto();
+                    break;
+                case 3:
+                    excluirProduto();
+                    break;
+                case 4:
+                    listarProdutos();
+                    break;
+                case 5:
+                    venderProduto();
+                    break;
+                case 0:
+                    System.out.println("Saindo do sistema...");
+                    break;
+                default:
+                    System.out.println("Opção inválida!");
+            }
+            
+            if(opcao != 0) {
+                System.out.println("\nPressione Enter para continuar...");
+                scanner.nextLine();
+            }
+            
+        } while(opcao != 0);
+        
+        scanner.close();
+    }
+    
+    private static void inicializarProdutosPadrao() {
+        produtos.add(new Produto(1, "Cachorro Quente", 4.00, ""));
+        produtos.add(new Produto(2, "X-Salada", 4.50, ""));
+        produtos.add(new Produto(3, "X-Bacon", 5.00, ""));
+        produtos.add(new Produto(4, "Torrada simples", 2.00, ""));
+        produtos.add(new Produto(5, "Refrigerante", 1.50, ""));
+    }
+    
+    private static void criarPastaImagens() {
+        try {
+            Path pasta = Paths.get(PASTA_IMAGENS);
+            if (!Files.exists(pasta)) {
+                Files.createDirectories(pasta);
+                System.out.println("Pasta de imagens criada: " + pasta.toAbsolutePath());
+            }
+        } catch (IOException e) {
+            System.out.println("Erro ao criar pasta de imagens: " + e.getMessage());
+        }
+    }
+    
+    private static void exibirMenu() {
+        System.out.println("\n=== SISTEMA DE LANCHONETE ===");
+        System.out.println("1 - Cadastrar produto");
+        System.out.println("2 - Editar produto");
+        System.out.println("3 - Excluir produto");
+        System.out.println("4 - Listar produtos");
+        System.out.println("5 - Vender");
+        System.out.println("0 - Sair");
+        System.out.print("Escolha uma opção: ");
+    }
+    
+    private static int lerOpcao() {
+        try {
+            int opcao = Integer.parseInt(scanner.nextLine());
+            return opcao;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+    
+    private static void cadastrarProduto() {
+        System.out.println("\n=== CADASTRAR PRODUTO ===");
+        
+        System.out.print("Qual o código do produto: ");
+        int codigo = Integer.parseInt(scanner.nextLine());
+        
+        // Verificar se código já existe
+        if (buscarProdutoPorCodigo(codigo) != null) {
+            System.out.println("Erro: Já existe um produto com este código!");
+            return;
+        }
+        
+        System.out.print("Qual a descrição: ");
+        String descricao = scanner.nextLine();
+        
+        System.out.print("Qual o preço: ");
+        double preco = Double.parseDouble(scanner.nextLine());
+        
+        System.out.print("Qual a imagem: ");
+        String caminhoImagem = scanner.nextLine();
+        
+        // Copiar imagem para pasta do sistema
+        String novoNomeArquivo = copiarImagem(caminhoImagem, codigo);
+        
+        Produto produto = new Produto(codigo, descricao, preco, novoNomeArquivo);
+        produtos.add(produto);
+        
+        System.out.println("Produto cadastrado com sucesso!");
+    }
+    
+    private static String copiarImagem(String caminhoOriginal, int codigoProduto) {
+        if (caminhoOriginal.isEmpty()) {
+            return "";
+        }
+        
+        try {
+            Path origem = Paths.get(caminhoOriginal);
+            if (!Files.exists(origem)) {
+                System.out.println("Aviso: Arquivo de imagem não encontrado: " + caminhoOriginal);
+                return caminhoOriginal; // Retorna o caminho original mesmo se não existir
+            }
+            
+            String extensao = "";
+            String nomeArquivo = origem.getFileName().toString();
+            int pontoIndex = nomeArquivo.lastIndexOf('.');
+            if (pontoIndex > 0) {
+                extensao = nomeArquivo.substring(pontoIndex);
+            }
+            
+            String novoNome = "produto_" + codigoProduto + extensao;
+            Path destino = Paths.get(PASTA_IMAGENS, novoNome);
+            
+            Files.copy(origem, destino, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("Imagem copiada para: " + destino.toAbsolutePath());
+            
+            return destino.toString();
+            
+        } catch (IOException e) {
+            System.out.println("Erro ao copiar imagem: " + e.getMessage());
+            return caminhoOriginal;
+        }
+    }
+    
+    private static void editarProduto() {
+        System.out.println("\n=== EDITAR PRODUTO ===");
+        listarProdutos();
+        
+        System.out.print("Digite o código do produto a editar: ");
+        int codigo = Integer.parseInt(scanner.nextLine());
+        
+        Produto produto = buscarProdutoPorCodigo(codigo);
+        if (produto == null) {
+            System.out.println("Produto não encontrado!");
+            return;
+        }
+        
+        System.out.println("Produto atual: " + produto);
+        
+        System.out.print("Nova descrição (Enter para manter atual): ");
+        String novaDescricao = scanner.nextLine();
+        if (!novaDescricao.isEmpty()) {
+            produto.setEspecificacao(novaDescricao);
+        }
+        
+        System.out.print("Novo preço (Enter para manter atual): ");
+        String novoPrecoStr = scanner.nextLine();
+        if (!novoPrecoStr.isEmpty()) {
+            produto.setPreco(Double.parseDouble(novoPrecoStr));
+        }
+        
+        System.out.print("Nova imagem (Enter para manter atual): ");
+        String novaImagem = scanner.nextLine();
+        if (!novaImagem.isEmpty()) {
+            String caminhoAtualizado = copiarImagem(novaImagem, codigo);
+            produto.setCaminhoImagem(caminhoAtualizado);
+        }
+        
+        System.out.println("Produto editado com sucesso!");
+    }
+    
+    private static void excluirProduto() {
+        System.out.println("\n=== EXCLUIR PRODUTO ===");
+        listarProdutos();
+        
+        System.out.print("Digite o código do produto a excluir: ");
+        int codigo = Integer.parseInt(scanner.nextLine());
+        
+        Produto produto = buscarProdutoPorCodigo(codigo);
+        if (produto == null) {
+            System.out.println("Produto não encontrado!");
+            return;
+        }
+        
+        System.out.println("Tem certeza que deseja excluir: " + produto.getEspecificacao() + "? (s/n)");
+        String confirmacao = scanner.nextLine();
+        
+        if (confirmacao.equalsIgnoreCase("s")) {
+            produtos.remove(produto);
+            System.out.println("Produto excluído com sucesso!");
+        } else {
+            System.out.println("Exclusão cancelada.");
+        }
+    }
+    
+    private static void listarProdutos() {
+        System.out.println("\n=== LISTA DE PRODUTOS ===");
+        if (produtos.isEmpty()) {
+            System.out.println("Nenhum produto cadastrado.");
+            return;
+        }
+        
+        System.out.println("┌────────┬─────────────────┬──────────┐");
+        System.out.println("│ CÓDIGO │  ESPECIFICAÇÃO  │  PREÇO   │");
+        System.out.println("├────────┼─────────────────┼──────────┤");
+        
+        for (Produto produto : produtos) {
+            System.out.printf("│ %-6d │ %-15s │ R$ %-5s │%n", 
+                produto.getCodigo(), 
+                produto.getEspecificacao(), 
+                df.format(produto.getPreco()));
+        }
+        
+        System.out.println("└────────┴─────────────────┴──────────┘");
+    }
+    
+    private static void venderProduto() {
+        System.out.println("\n=== VENDA DE PRODUTOS ===");
+        listarProdutos();
+        
+        List<ItemVenda> itensVenda = new ArrayList<>();
+        double totalVenda = 0.0;
+        
+        while (true) {
+            System.out.print("Digite o código do produto (0 para finalizar): ");
+            int codigo = Integer.parseInt(scanner.nextLine());
+            
+            if (codigo == 0) break;
+            
+            Produto produto = buscarProdutoPorCodigo(codigo);
+            if (produto == null) {
+                System.out.println("Produto não encontrado!");
+                continue;
+            }
+            
+            System.out.print("Digite a quantidade: ");
+            int quantidade = Integer.parseInt(scanner.nextLine());
+            
+            if (quantidade <= 0) {
+                System.out.println("Quantidade inválida!");
+                continue;
+            }
+            
+            double subtotal = produto.getPreco() * quantidade;
+            ItemVenda item = new ItemVenda(produto, quantidade, subtotal);
+            itensVenda.add(item);
+            totalVenda += subtotal;
+            
+            System.out.println("Item adicionado: " + quantidade + "x " + 
+                produto.getEspecificacao() + " = R$ " + df.format(subtotal));
+        }
+        
+        if (!itensVenda.isEmpty()) {
+            exibirNotaVenda(itensVenda, totalVenda);
+            salvarArquivoSaida(totalVenda);
+        } else {
+            System.out.println("Nenhum item foi vendido.");
+        }
+    }
+    
+    private static void exibirNotaVenda(List<ItemVenda> itens, double total) {
+        System.out.println("\n=== NOTA DE VENDA ===");
+        System.out.println("┌─────┬─────────────────┬─────┬──────────┬───────────┐");
+        System.out.println("│ COD │  ESPECIFICAÇÃO  │ QTD │  PREÇO   │ SUBTOTAL  │");
+        System.out.println("├─────┼─────────────────┼─────┼──────────┼───────────┤");
+        
+        for (ItemVenda item : itens) {
+            System.out.printf("│ %-3d │ %-15s │ %-3d │ R$ %-5s │ R$ %-6s │%n",
+                item.getProduto().getCodigo(),
+                item.getProduto().getEspecificacao(),
+                item.getQuantidade(),
+                df.format(item.getProduto().getPreco()),
+                df.format(item.getSubtotal()));
+        }
+        
+        System.out.println("├─────┴─────────────────┴─────┴──────────┼───────────┤");
+        System.out.printf("│                                TOTAL: │ R$ %-6s │%n", df.format(total));
+        System.out.println("└──────────────────────────────────────┴───────────┘");
+    }
+    
+    private static void salvarArquivoSaida(double total) {
+        try {
+            FileWriter writer = new FileWriter("saida.txt", true);
+            writer.write("Total: R$ " + df.format(total) + "\n");
+            writer.close();
+            System.out.println("Venda registrada no arquivo saida.txt");
+        } catch (IOException e) {
+            System.out.println("Erro ao salvar arquivo de saída: " + e.getMessage());
+        }
+    }
+    
+    private static Produto buscarProdutoPorCodigo(int codigo) {
+        for (Produto produto : produtos) {
+            if (produto.getCodigo() == codigo) {
+                return produto;
+            }
+        }
+        return null;
+    }
+}
+
+// Classe auxiliar para itens de venda
+class ItemVenda {
+    private Produto produto;
+    private int quantidade;
+    private double subtotal;
+    
+    public ItemVenda(Produto produto, int quantidade, double subtotal) {
+        this.produto = produto;
+        this.quantidade = quantidade;
+        this.subtotal = subtotal;
+    }
+    
+    public Produto getProduto() { return produto; }
+    public int getQuantidade() { return quantidade; }
+    public double getSubtotal() { return subtotal; }
+}
